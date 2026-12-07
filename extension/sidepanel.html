@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <title>AI Product Converter → WooCommerce</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/icon48.png" alt="Logo" class="brand-icon" />
+      <div>
+        <div class="brand-title">AI Product Converter</div>
+        <div class="brand-sub">Tab sản phẩm → Gemini Web → WooCommerce</div>
+      </div>
+    </div>
+    <button id="btnOpenSettings" class="icon-btn" title="Cài đặt WordPress & Ảnh">⚙️</button>
+  </header>
+
+  <nav class="stepper" role="tablist">
+    <button class="step-btn active" data-step="1">1. Lấy dữ liệu</button>
+    <button class="step-btn" data-step="2">2. AI Prompt</button>
+    <button class="step-btn" data-step="3">3. Xem trước</button>
+    <button class="step-btn" data-step="4">4. Đẩy WP</button>
+  </nav>
+
+  <main class="content">
+    <!-- BƯỚC 1: LẤY DỮ LIỆU & CHỌN ẢNH CẦN LẤY -->
+    <section id="step-1" class="step-panel active">
+      <div class="card">
+        <div class="card-header">
+          <h2>Lấy dữ liệu từ tab sản phẩm</h2>
+          <span id="sourceUrlBadge" class="badge muted">Chưa quét tab</span>
+        </div>
+        <div class="btn-row">
+          <button id="btnCaptureTab" class="btn primary flex-1">Quét tab đang mở</button>
+          <button id="btnCaptureSelection" class="btn secondary" title="Chỉ lấy đoạn chữ bạn đang bôi đen + ảnh trên trang">Chỉ đoạn chọn</button>
+          <button id="btnClearCapture" class="btn ghost" title="Xóa dữ liệu vừa lấy">Xóa</button>
+        </div>
+        <label class="field-label" for="rawInputText">Nội dung thô sản phẩm (có thể sửa hoặc dán thủ công)</label>
+        <textarea id="rawInputText" rows="6" placeholder="Mở tab sản phẩm bất kỳ rồi bấm 'Quét tab đang mở', hoặc dán thông tin sản phẩm vào đây..."></textarea>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Chọn ảnh cần lấy <span class="hint">(Image Picker)</span></h2>
+          <span id="imageCountBadge" class="badge">Đã chọn 0 ảnh</span>
+        </div>
+
+        <div class="toolbar">
+          <label class="checkbox-inline">
+            <input type="checkbox" id="chkHideJunk" checked />
+            Ẩn ảnh nhỏ / icon
+          </label>
+          <div class="toolbar-actions">
+            <button id="btnSelectTop5" class="btn xs secondary">Chọn 5 ảnh đầu</button>
+            <button id="btnClearImages" class="btn xs ghost">Bỏ chọn hết</button>
+          </div>
+        </div>
+
+        <div class="inline-add">
+          <input type="url" id="manualImageUrl" placeholder="Thêm link ảnh thủ công (https://...)" />
+          <button id="btnAddImageUrl" class="btn sm secondary">+ Thêm</button>
+        </div>
+
+        <div class="drag-hint">Mẹo: Kéo thả các ảnh đã chọn để đổi thứ tự trước/sau (Ảnh #1 là Ảnh đại diện ★).</div>
+
+        <div id="imageGrid" class="image-grid">
+          <div class="empty-state">Bấm "Quét tab đang mở" để lấy danh sách ảnh và chọn ảnh cần lấy.</div>
+        </div>
+      </div>
+
+      <div class="footer-nav">
+        <button id="btnToStep2" class="btn primary full">Tiếp theo: Chọn Form &amp; Copy Prompt →</button>
+      </div>
+    </section>
+
+    <!-- BƯỚC 2: FORM CHUYỂN ĐỔI & COPY PROMPT GEMINI (CÁCH 1 - KHÔNG CẦN API KEY) -->
+    <section id="step-2" class="step-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>Form chuyển đổi (Template)</h2>
+          <button id="btnToggleTemplateEditor" class="btn xs secondary">Quản lý Form</button>
+        </div>
+
+        <select id="templateSelect"></select>
+
+        <div id="templateEditorBox" class="sub-box hidden">
+          <div class="btn-row">
+            <button id="btnNewTemplate" class="btn xs primary">+ Tạo Form mới</button>
+            <button id="btnDeleteTemplate" class="btn xs danger">Xóa Form</button>
+          </div>
+          <label class="field-label" for="tplNameInput">Tên Form</label>
+          <input type="text" id="tplNameInput" placeholder="VD: Mô tả sản phẩm (Product Description)" />
+          <label class="field-label" for="tplStructureInput">Cấu trúc Form chuẩn</label>
+          <textarea id="tplStructureInput" rows="6"></textarea>
+          <label class="field-label" for="tplInstructionsInput">Quy tắc AI viết lại</label>
+          <textarea id="tplInstructionsInput" rows="4"></textarea>
+          <div class="btn-row">
+            <button id="btnSaveTemplate" class="btn sm primary flex-1">Lưu Form</button>
+            <button id="btnCloseTemplateEditor" class="btn sm ghost">Đóng</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label class="field-label" for="outputLanguageSelect">Ngôn ngữ bài viết xuất ra</label>
+            <select id="outputLanguageSelect">
+              <option value="en">Tiếng Anh (English)</option>
+              <option value="vi">Tiếng Việt (Vietnamese)</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">Tùy chọn thương hiệu</label>
+            <label class="checkbox-card" for="chkRemoveBrand">
+              <input type="checkbox" id="chkRemoveBrand" checked />
+              <span>Xóa tên brand nguồn</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Thuộc tính sản phẩm (Variable WP)</h2>
+          <span id="step2VarBadge" class="badge">Variable: Color + Size</span>
+        </div>
+
+        <label class="field-label">Phân loại sản phẩm (Tự thêm Size)</label>
+        <div class="gender-group" id="step2GenderGroup">
+          <button type="button" class="gender-btn active" data-gender="women">Nữ (XS–XL)</button>
+          <button type="button" class="gender-btn" data-gender="men">Nam (S–2XL)</button>
+          <button type="button" class="gender-btn" data-gender="onesize">One Size</button>
+          <button type="button" class="gender-btn" data-gender="simple">Đơn (Simple)</button>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label class="field-label" for="step2Price">Giá sản phẩm (Tự điền / Sửa)</label>
+            <input type="text" id="step2Price" placeholder="VD: 49.99" />
+          </div>
+          <div>
+            <label class="field-label" for="step2Color">Màu sắc – Color (Thay nếu cần)</label>
+            <input type="text" id="step2Color" placeholder="VD: White hoặc Black, White" />
+          </div>
+        </div>
+
+        <div id="step2SizesWrap">
+          <label class="field-label" for="step2Sizes">Danh sách Size (ngăn cách dấu phẩy)</label>
+          <input type="text" id="step2Sizes" value="XS, S, M, L, XL" placeholder="XS, S, M, L, XL" />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Bước 2A – Copy Prompt sang Web Gemini</h2>
+          <span class="badge success">Không cần API Key</span>
+        </div>
+        <div class="btn-row">
+          <button id="btnCopyPrompt" class="btn primary flex-1">1. Copy Prompt cho Gemini</button>
+          <button id="btnOpenGemini" class="btn secondary">Mở Web Gemini ↗</button>
+        </div>
+        <details class="prompt-details">
+          <summary>Xem nội dung Prompt được tạo</summary>
+          <pre id="promptPreviewCode"></pre>
+        </details>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Bước 2B – Dán kết quả từ Gemini</h2>
+          <button id="btnPasteClipboard" class="btn xs secondary">Dán từ Clipboard</button>
+        </div>
+        <textarea id="geminiOutputInput" rows="7" placeholder="Dán đoạn JSON mà web Gemini vừa trả về vào đây..."></textarea>
+        <button id="btnParseGemini" class="btn primary full">2. Phân tích &amp; Xem trước →</button>
+      </div>
+    </section>
+
+    <!-- BƯỚC 3: XEM TRƯỚC & CHỈNH SỬA -->
+    <section id="step-3" class="step-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>Xem trước nội dung sản phẩm</h2>
+        </div>
+
+        <label class="field-label" for="previewTitle">Tên sản phẩm</label>
+        <input type="text" id="previewTitle" placeholder="Tên sản phẩm đã chuẩn hóa" />
+
+        <div class="grid-2">
+          <div>
+            <label class="field-label" for="previewSlug">Đường dẫn tĩnh (Slug)</label>
+            <input type="text" id="previewSlug" placeholder="ten-san-pham-seo" />
+          </div>
+          <div>
+            <label class="field-label" for="previewPrice">Giá bán (Regular Price)</label>
+            <input type="text" id="previewPrice" placeholder="VD: 49.99" />
+          </div>
+        </div>
+
+        <label class="field-label">Variable Product: Phân loại Nam / Nữ &amp; Thuộc tính</label>
+        <div class="gender-group" id="step3GenderGroup">
+          <button type="button" class="gender-btn active" data-gender="women">Nữ (XS–XL)</button>
+          <button type="button" class="gender-btn" data-gender="men">Nam (S–2XL)</button>
+          <button type="button" class="gender-btn" data-gender="onesize">One Size</button>
+          <button type="button" class="gender-btn" data-gender="simple">Đơn (Simple)</button>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label class="field-label" for="previewColor">Color (Mặc định / Thay mới)</label>
+            <input type="text" id="previewColor" placeholder="VD: White hoặc Black, White" />
+          </div>
+          <div id="previewSizesWrap">
+            <label class="field-label" for="previewSizes">Size (theo Nam / Nữ)</label>
+            <input type="text" id="previewSizes" value="XS, S, M, L, XL" placeholder="XS, S, M, L, XL" />
+          </div>
+        </div>
+
+        <div class="card-header mt-10">
+          <label class="field-label no-margin">Mô tả chi tiết sản phẩm</label>
+          <div class="seg-toggle">
+            <button id="btnModeVisual" class="seg-btn active">Trực quan</button>
+            <button id="btnModeHtml" class="seg-btn">Mã HTML</button>
+          </div>
+        </div>
+
+        <div id="visualPreviewBox" class="visual-preview"></div>
+        <textarea id="htmlPreviewEditor" rows="10" class="hidden code-font"></textarea>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Ảnh đã chọn &amp; Thông tin SEO</h2>
+          <span id="previewImgCount" class="badge">0 ảnh</span>
+        </div>
+        <div id="previewImagesList" class="preview-images-list">
+          <div class="empty-state">Chưa chọn ảnh nào ở Bước 1.</div>
+        </div>
+      </div>
+
+      <div class="footer-nav">
+        <button id="btnToStep4" class="btn primary full">Tiếp theo: Đẩy / Auto-Paste vào WooCommerce →</button>
+      </div>
+    </section>
+
+    <!-- BƯỚC 4: ĐẨY SANG WORDPRESS / WOOCOMMERCE (CẢ 2 CÁCH) -->
+    <section id="step-4" class="step-panel">
+      <div class="card summary-card">
+        <div class="summary-title" id="pushSummaryTitle">Chưa có dữ liệu sản phẩm</div>
+        <div class="summary-meta" id="pushSummaryMeta">Hãy hoàn thành Bước 2 và Bước 3 trước.</div>
+      </div>
+
+      <!-- CÁCH 1: WOOCOMMERCE REST API -->
+      <div class="card">
+        <div class="card-header">
+          <h2>Cách 1 – Đẩy qua WooCommerce REST API</h2>
+          <span class="badge">Tạo Nháp + Upload ảnh</span>
+        </div>
+        <p class="desc">
+          Tự động nén ảnh WebP/JPG kèm tên file &amp; Alt Text chuẩn SEO lên Thư viện Media, sau đó tạo sản phẩm ở trạng thái <strong>Bản nháp (Draft)</strong> từ bất kỳ tab nào.
+        </p>
+        <div id="apiConfigWarning" class="alert warn hidden">
+          Chưa cấu hình kết nối WordPress API.
+          <button id="btnOpenSettingsInline" class="link-btn">Mở Cài đặt</button>
+        </div>
+        <button id="btnPushWcApi" class="btn primary full">Upload ảnh &amp; Tạo bản nháp WooCommerce</button>
+        <div id="apiSuccessBox" class="alert success hidden"></div>
+      </div>
+
+      <!-- CÁCH 2: AUTO-PASTE TRỰC TIẾP VÀO TAB WP ADMIN -->
+      <div class="card">
+        <div class="card-header">
+          <h2>Cách 2 – Auto-Paste vào tab WP Admin</h2>
+          <span class="badge">Điền trực tiếp</span>
+        </div>
+        <p class="desc">
+          Mở sẵn tab <strong>Sản phẩm → Thêm mới</strong> trên WP Admin rồi bấm nút bên dưới để tự điền Tên, Mô tả chi tiết, thuộc tính Variable (Color/Size), Giá và gắn ảnh.
+        </p>
+        <div class="stack-btns">
+          <button id="btnAutoPasteFull" class="btn primary full">Auto-Paste nội dung + Upload ảnh (Phiên WP)</button>
+          <button id="btnAutoPasteTextOnly" class="btn secondary full">Chỉ Auto-Paste nội dung chữ</button>
+          <div class="btn-row">
+            <button id="btnDownloadImages" class="btn secondary flex-1">Tải ảnh WebP chuẩn SEO</button>
+            <button id="btnCopyAltTexts" class="btn ghost">Copy Alt Text</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- NHẬT KÝ HOẠT ĐỘNG -->
+      <div class="card">
+        <div class="card-header">
+          <h2>Nhật ký hoạt động</h2>
+          <button id="btnClearLog" class="btn xs ghost">Xóa log</button>
+        </div>
+        <div id="activityLog" class="log-box">Sẵn sàng.</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- BẢNG CÀI ĐẶT -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2>Cài đặt WordPress &amp; Xử lý ảnh</h2>
+        <button id="btnCloseSettings" class="icon-btn">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <h3>Kết nối WordPress / WooCommerce REST API</h3>
+        <label class="field-label" for="setSiteUrl">URL Website WordPress</label>
+        <input type="url" id="setSiteUrl" placeholder="https://shopcuaban.com" />
+
+        <label class="field-label" for="setWpUser">Tên đăng nhập WP (để upload ảnh)</label>
+        <input type="text" id="setWpUser" placeholder="admin" />
+
+        <label class="field-label" for="setWpAppPass">Mật khẩu ứng dụng WP (Application Password)</label>
+        <input type="password" id="setWpAppPass" placeholder="xxxx xxxx xxxx xxxx xxxx xxxx" />
+        <div class="help-text">WP Admin → Thành viên → Hồ sơ → Mật khẩu ứng dụng (Application Passwords).</div>
+
+        <label class="field-label" for="setWcKey">WooCommerce Consumer Key</label>
+        <input type="text" id="setWcKey" placeholder="ck_..." />
+
+        <label class="field-label" for="setWcSecret">WooCommerce Consumer Secret</label>
+        <input type="password" id="setWcSecret" placeholder="cs_..." />
+        <div class="help-text">WP Admin → WooCommerce → Cài đặt → Nâng cao → REST API (quyền Đọc/Ghi).</div>
+
+        <div class="btn-row mt-10">
+          <button id="btnTestWp" class="btn secondary flex-1">Kiểm tra kết nối</button>
+        </div>
+        <div id="testResultBox" class="alert hidden"></div>
+
+        <hr class="divider" />
+
+        <h3>Cấu hình xử lý ảnh</h3>
+        <div class="grid-2">
+          <div>
+            <label class="field-label" for="setImgFormat">Định dạng ảnh xuất</label>
+            <select id="setImgFormat">
+              <option value="webp">WebP (Khuyên dùng)</option>
+              <option value="jpeg">JPEG (.jpg)</option>
+              <option value="original">Giữ nguyên ảnh gốc</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="setImgQuality">Chất lượng nén (0.5 – 1.0)</label>
+            <input type="number" id="setImgQuality" min="0.5" max="1" step="0.05" value="0.85" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="field-label" for="setImgMaxWidth">Chiều rộng tối đa (px, 0 = Giữ gốc)</label>
+            <input type="number" id="setImgMaxWidth" min="0" max="4000" step="100" value="1200" />
+          </div>
+          <div>
+            <label class="field-label" for="setMinCapturePx">Lọc bỏ ảnh nhỏ hơn (px)</label>
+            <input type="number" id="setMinCapturePx" min="0" max="1000" step="50" value="300" />
+          </div>
+        </div>
+        <label class="field-label" for="setDefaultPrice">Giá mặc định tự động điền (nếu web nguồn không có giá)</label>
+        <input type="text" id="setDefaultPrice" placeholder="Để trống hoặc VD: 29.99" />
+      </div>
+
+      <div class="modal-footer">
+        <button id="btnSaveSettings" class="btn primary full">Lưu cài đặt</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="lib/tab-actions.js"></script>
+  <script src="lib/templates.js"></script>
+  <script src="sidepanel.js"></script>
+</body>
+</html>
